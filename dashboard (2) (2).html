@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Leasing Performance Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+    }
+
+    :root {
+      --bg: #0f172a;
+      --card-bg: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+      --graph-bg: linear-gradient(145deg, #1a2538 0%, #111a28 100%);
+      --accent: #3b82f6;
+      --accent-glow: #60a5fa;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --muted: #94a3b8;
+      --border-light: #334155;
+      --shadow: 0 10px 25px -8px rgba(0, 0, 0, 0.5);
+      --shadow-hover: 0 20px 35px -12px rgba(59, 130, 246, 0.25);
+      --radius: 16px;
+      --radius-sm: 10px;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: #f1f5f9;
+      line-height: 1.5;
+      padding: 20px;
+      min-height: 100vh;
+    }
+
+    .dashboard-wrap {
+      max-width: 1900px;
+      margin: 0 auto;
+    }
+
+    .dashboard-wrap::before {
+      content: '';
+      position: fixed;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle at 30% 30%, rgba(59, 130, 246, 0.06) 0%, transparent 50%),
+                  radial-gradient(circle at 70% 70%, rgba(16, 185, 129, 0.04) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding: 0 4px;
+    }
+
+    h1 {
+      font-weight: 700;
+      font-size: 2rem;
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #ffffff 0%, #a5c9ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 4px;
+      font-weight: 400;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px 20px;
+      background: rgba(30, 41, 59, 0.95);
+      backdrop-filter: blur(12px);
+      padding: 14px 20px;
+      border-radius: 24px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+      margin-bottom: 24px;
+      border: 1px solid rgba(59, 130, 246, 0.2);
+      position: relative;
+      z-index: 100;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 160px;
+    }
+
+    .filter-group label {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--accent-glow);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .multi-select-wrapper {
+      position: relative;
+    }
+
+    .multi-select-btn {
+      padding: 7px 12px;
+      border-radius: 40px;
+      border: 1px solid var(--border-light);
+      background: #0f172a;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: #f1f5f9;
+      cursor: pointer;
+      width: 100%;
+      text-align: left;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: all 0.2s;
+    }
+
+    .multi-select-btn::after {
+      content: '▼';
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .multi-select-btn:hover {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+    }
+
+    .multi-select-dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: #1e293b;
+      border: 1px solid var(--border-light);
+      border-radius: 14px;
+      margin-top: 6px;
+      max-height: 240px;
+      overflow-y: auto;
+      z-index: 9999;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+      display: none;
+      padding: 6px 0;
+    }
+
+    .multi-select-dropdown.show {
+      display: block;
+    }
+
+    .dropdown-header {
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border-light);
+      margin-bottom: 4px;
+    }
+
+    .select-all-btn {
+      background: rgba(59, 130, 246, 0.2);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      color: var(--accent-glow);
+      padding: 5px 10px;
+      border-radius: 20px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      transition: all 0.2s;
+    }
+
+    .select-all-btn:hover {
+      background: rgba(59, 130, 246, 0.3);
+    }
+
+    .dropdown-item {
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: background 0.15s;
+      color: #e2e8f0;
+      font-size: 0.8rem;
+    }
+
+    .dropdown-item:hover {
+      background: rgba(59, 130, 246, 0.2);
+    }
+
+    .dropdown-item input {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+      pointer-events: none;
+    }
+
+    .upload-section {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+
+    .upload-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .upload-label {
+      background: linear-gradient(135deg, var(--accent), #2563eb);
+      color: white;
+      padding: 7px 14px;
+      border-radius: 40px;
+      font-weight: 600;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .upload-label.accumulative {
+      background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+    }
+
+    .upload-label:hover {
+      transform: scale(1.02);
+      box-shadow: 0 6px 20px rgba(59, 130, 246, 0.5);
+    }
+
+    .upload-label.accumulative:hover {
+      box-shadow: 0 6px 20px rgba(139, 92, 246, 0.5);
+    }
+
+    .file-input {
+      display: none;
+    }
+
+    .file-status {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .status-badge {
+      padding: 3px 8px;
+      border-radius: 40px;
+      font-size: 0.6rem;
+      font-weight: 600;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      white-space: nowrap;
+    }
+
+    .status-badge.pending {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .file-name {
+      color: var(--muted);
+      font-size: 0.65rem;
+      max-width: 100px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Toggle Switch */
+    .toggle-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: 8px;
+    }
+
+    .toggle-label {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--accent-glow);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      background: rgba(30, 41, 59, 0.8);
+      border-radius: 40px;
+      border: 1px solid var(--border-light);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .toggle-switch.active {
+      background: #8b5cf6;
+      border-color: #a78bfa;
+    }
+
+    .toggle-switch.disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      background: white;
+      border-radius: 50%;
+      transition: all 0.2s;
+    }
+
+    .toggle-switch.active .toggle-slider {
+      left: 23px;
+    }
+
+    /* Big Summary Graph */
+    .summary-section {
+      margin-bottom: 24px;
+    }
+
+    .summary-card {
+      background: var(--graph-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px 20px 16px;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+
+    .summary-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 16px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .summary-chart-wrapper {
+      height: 240px;
+    }
+
+    /* Dashboard Grid */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.2fr;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .dashboard-grid.two-cols {
+      grid-template-columns: 1fr 1.2fr;
+    }
+
+    /* Property Card */
+    .property-card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 14px 12px 12px;
+      border: 1px solid rgba(59, 130, 246, 0.15);
+      display: flex;
+      flex-direction: column;
+      transition: all 0.2s ease;
+      height: fit-content;
+    }
+
+    .property-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-hover);
+      border-color: rgba(59, 130, 246, 0.3);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .prop-title-section {
+      flex: 1;
+    }
+
+    .prop-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      line-height: 1.3;
+      color: #ffffff;
+    }
+
+    .agent-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 3px;
+      font-size: 0.6rem;
+      color: var(--muted);
+    }
+
+    .agent-item {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .self-service-tag {
+      background: rgb(4, 85, 206);
+      color: #efefef; 
+      padding: 1px 6px;
+      border-radius: 20px;
+      font-size: 0.5rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      border: 1px solid #ffffff;
+      margin-left: 4px;
+    }
+
+    .dom-badge {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.5rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 40px;
+      white-space: nowrap;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      backdrop-filter: blur(4px);
+    }
+
+    .dom-strong { 
+      background: rgba(16, 185, 129, 0.15); 
+      color: #34d399; 
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .dom-watch { 
+      background: rgba(245, 158, 11, 0.15); 
+      color: #fbbf24; 
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+    .dom-action { 
+      background: rgba(239, 68, 68, 0.15); 
+      color: #f87171; 
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot-green { background: var(--success); }
+    .dot-yellow { background: var(--warning); }
+    .dot-red { background: var(--danger); }
+
+    .metrics-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .metric-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .metric-cell {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: var(--radius-sm);
+      padding: 8px 3px;
+      text-align: center;
+      border: 1px solid var(--border-light);
+    }
+
+    .metric-label {
+      font-size: 0.45rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.3px;
+      font-weight: 600;
+      margin-bottom: 1px;
+    }
+
+    .metric-value {
+      font-weight: 800;
+      font-size: 0.9rem;
+      color: #ffffff;
+      line-height: 1.2;
+    }
+
+    /* Rent Comparison Colors */
+    .rent-green { color: #34d399; }
+    .rent-yellow { color: #fbbf24; }
+    .rent-red { color: #f87171; }
+
+    /* Lead Sources Section */
+    .lead-sources-section {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(59, 130, 246, 0.2);
+    }
+
+    .lead-sources-title {
+      font-size: 0.45rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--accent-glow);
+      letter-spacing: 0.5px;
+      margin-bottom: 5px;
+    }
+
+    .lead-sources-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .source-pill {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.25), rgba(59, 130, 246, 0.1));
+      padding: 2px 6px;
+      border-radius: 30px;
+      font-size: 0.55rem;
+      font-weight: 500;
+      color: #e2e8f0;
+      border: 1px solid rgba(59, 130, 246, 0.25);
+      white-space: nowrap;
+    }
+
+    /* Feedback inline */
+    .feedback-inline {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.893);
+    }
+
+    .feedback-text {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .notes-text {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.4;
+      margin-top: 4px;
+    }
+
+    /* Chart Card */
+    .chart-card {
+      background: var(--graph-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 14px 10px 10px;
+      border: 1px solid rgba(59, 130, 246, 0.15);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .chart-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 8px;
+      text-align: center;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, var(--accent), var(--accent-glow));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .chart-wrapper {
+      flex: 1;
+      min-height: 220px;
+    }
+
+    /* Accumulative Card */
+    .accumulative-card {
+      background: var(--graph-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 14px 10px 10px;
+      border: 1px solid rgba(139, 92, 246, 0.3);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .accumulative-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 8px;
+      text-align: center;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, #a78bfa, #8b5cf6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .no-data-message {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      min-height: 220px;
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-align: center;
+    }
+
+    /* Pagination */
+    .pagination {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      align-items: center;
+      margin-top: 20px;
+      padding: 10px;
+    }
+
+    .btn {
+      background: linear-gradient(135deg, var(--accent), #2563eb);
+      color: white;
+      border: none;
+      padding: 9px 20px;
+      border-radius: 40px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+      transition: all 0.2s;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: scale(1.05);
+      box-shadow: 0 6px 20px rgba(59, 130, 246, 0.5);
+    }
+
+    .btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    #pageInfo {
+      font-weight: 600;
+      color: #f1f5f9;
+      background: rgba(30, 41, 59, 0.6);
+      padding: 7px 16px;
+      border-radius: 40px;
+      font-size: 0.8rem;
+      border: 1px solid var(--border-light);
+    }
+
+    .empty-message {
+      grid-column: 1/-1;
+      text-align: center;
+      padding: 40px;
+      color: var(--muted);
+      font-size: 1rem;
+      background: rgba(30, 41, 59, 0.3);
+      border-radius: var(--radius);
+      border: 1px dashed var(--border-light);
+    }
+
+    @media (max-width: 1200px) {
+      .dashboard-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .accumulative-card {
+        grid-column: span 2;
+      }
+      .dashboard-grid.two-cols .accumulative-card {
+        display: none;
+      }
+    }
+
+    @media (max-width: 800px) {
+      .dashboard-grid {
+        grid-template-columns: 1fr;
+      }
+      .accumulative-card {
+        grid-column: span 1;
+      }
+      .top-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .upload-section {
+        margin-left: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="dashboard-wrap">
+
+<div class="header">
+  <div>
+    <h1>Leasing Performance Dashboard</h1>
+    <div class="subtitle">Dashboard</div>
+  </div>
+</div>
+
+<!-- TOP BAR -->
+<div class="top-bar">
+  <div class="filter-group">
+    <label>Property</label>
+    <div class="multi-select-wrapper" id="propertyWrapper">
+      <div class="multi-select-btn" id="propertyBtn">All Properties</div>
+      <div class="multi-select-dropdown" id="propertyDropdown"></div>
+    </div>
+  </div>
+  <div class="filter-group">
+    <label>Owner</label>
+    <div class="multi-select-wrapper" id="ownerWrapper">
+      <div class="multi-select-btn" id="ownerBtn">All Owners</div>
+      <div class="multi-select-dropdown" id="ownerDropdown"></div>
+    </div>
+  </div>
+  <div class="filter-group">
+    <label>Listing Agent</label>
+    <div class="multi-select-wrapper" id="listingAgentWrapper">
+      <div class="multi-select-btn" id="listingAgentBtn">All Listing Agents</div>
+      <div class="multi-select-dropdown" id="listingAgentDropdown"></div>
+    </div>
+  </div>
+  <div class="filter-group">
+    <label>Showing Agent</label>
+    <div class="multi-select-wrapper" id="showingAgentWrapper">
+      <div class="multi-select-btn" id="showingAgentBtn">All Showing Agents</div>
+      <div class="multi-select-dropdown" id="showingAgentDropdown"></div>
+    </div>
+  </div>
+  
+  <div class="upload-section">
+    <div class="upload-group">
+      <label for="weeklyInput" class="upload-label">Weekly report csv</label>
+      <input type="file" id="weeklyInput" class="file-input" accept=".csv,text/csv">
+      <div class="file-status">
+        <span class="status-badge pending" id="weeklyStatus">Pending</span>
+        <span class="file-name" id="weeklyFileName"></span>
+      </div>
+    </div>
+    <div class="upload-group">
+      <label for="accumulativeInput" class="upload-label accumulative">Accumulative report csv</label>
+      <input type="file" id="accumulativeInput" class="file-input" accept=".csv,text/csv">
+      <div class="file-status">
+        <span class="status-badge pending" id="accumulativeStatus">Pending</span>
+        <span class="file-name" id="accumulativeFileName"></span>
+      </div>
+    </div>
+  </div>
+  
+  <div class="toggle-group">
+    <span class="toggle-label">Accumulative</span>
+    <div class="toggle-switch disabled" id="accumulativeToggle">
+      <div class="toggle-slider"></div>
+    </div>
+  </div>
+</div>
+
+<!-- BIG SUMMARY GRAPH -->
+<div class="summary-section" id="summarySection" style="display: none;">
+  <div class="summary-card">
+    <div class="summary-title">Accumulative Leasing Funnel - All Properties</div>
+    <div class="summary-chart-wrapper">
+      <canvas id="summaryChart"></canvas>
+    </div>
+  </div> 
+</div>
+
+<!-- DASHBOARD GRID -->
+<div id="dashboard" class="dashboard-grid"></div>
+
+<!-- PAGINATION -->
+<div class="pagination">
+  <button id="prevBtn" class="btn">← PREV</button>
+  <span id="pageInfo">Page 1</span>
+  <button id="nextBtn" class="btn">NEXT →</button>
+</div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  Chart.register(ChartDataLabels);
+  
+  let weeklyData = [];
+  let accumulativeData = [];
+  let currentPage = 1;
+  let showAccumulative = false;
+  
+  let selectedProperties = new Set();
+  let selectedOwners = new Set();
+  let selectedListingAgents = new Set();
+  let selectedShowingAgents = new Set();
+  
+  let summaryChart = null;
+  let allCharts = [];
+  
+  const dashboard = document.getElementById('dashboard');
+  const pageInfo = document.getElementById('pageInfo');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const summarySection = document.getElementById('summarySection');
+  
+  const weeklyInput = document.getElementById('weeklyInput');
+  const accumulativeInput = document.getElementById('accumulativeInput');
+  const weeklyStatus = document.getElementById('weeklyStatus');
+  const accumulativeStatus = document.getElementById('accumulativeStatus');
+  const weeklyFileName = document.getElementById('weeklyFileName');
+  const accumulativeFileName = document.getElementById('accumulativeFileName');
+  
+  const propertyBtn = document.getElementById('propertyBtn');
+  const propertyDropdown = document.getElementById('propertyDropdown');
+  const ownerBtn = document.getElementById('ownerBtn');
+  const ownerDropdown = document.getElementById('ownerDropdown');
+  const listingAgentBtn = document.getElementById('listingAgentBtn');
+  const listingAgentDropdown = document.getElementById('listingAgentDropdown');
+  const showingAgentBtn = document.getElementById('showingAgentBtn');
+  const showingAgentDropdown = document.getElementById('showingAgentDropdown');
+  
+  const accumulativeToggle = document.getElementById('accumulativeToggle');
+
+  // ---------- TOGGLE ----------
+  accumulativeToggle.addEventListener('click', function() {
+    if (accumulativeData.length === 0) return;
+    this.classList.toggle('active');
+    showAccumulative = this.classList.contains('active');
+    render();
+  });
+
+  // ---------- DROPDOWN UTILS ----------
+  function closeAllDropdowns() {
+    document.querySelectorAll('.multi-select-dropdown').forEach(d => d.classList.remove('show'));
+  }
+
+  function setupDropdown(btn, dropdown) {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isOpen = dropdown.classList.contains('show');
+      closeAllDropdowns();
+      if (!isOpen) dropdown.classList.add('show');
+    });
+    dropdown.addEventListener('click', (e) => e.stopPropagation());
+  }
+
+  setupDropdown(propertyBtn, propertyDropdown);
+  setupDropdown(ownerBtn, ownerDropdown);
+  setupDropdown(listingAgentBtn, listingAgentDropdown);
+  setupDropdown(showingAgentBtn, showingAgentDropdown);
+  document.addEventListener('click', closeAllDropdowns);
+
+  // ---------- CSV PARSING ----------
+  function parseCSV(csvText) {
+    const rows = [];
+    let inQuotes = false;
+    let currentRow = [];
+    let currentValue = '';
+    
+    for (let i = 0; i < csvText.length; i++) {
+      const char = csvText[i];
+      const nextChar = csvText[i + 1];
+      
+      if (char === '"' && inQuotes && nextChar === '"') {
+        currentValue += '"';
+        i++;
+      } else if (char === '"') {
+        inQuotes = !inQuotes;
+      } else if (char === ',' && !inQuotes) {
+        currentRow.push(currentValue);
+        currentValue = '';
+      } else if (char === '\n' && !inQuotes) {
+        currentRow.push(currentValue);
+        if (currentRow.length > 1 || currentRow[0] !== '') {
+          rows.push(currentRow);
+        }
+        currentRow = [];
+        currentValue = '';
+      } else if (char === '\r') {
+        // Skip
+      } else {
+        currentValue += char;
+      }
+    }
+    
+    if (currentValue || currentRow.length > 0) {
+      currentRow.push(currentValue);
+      if (currentRow.length > 1 || currentRow[0] !== '') {
+        rows.push(currentRow);
+      }
+    }
+    
+    return rows;
+  }
+
+  function processWeeklyData(rawData) {
+    return rawData.map(r => {
+      const getNum = (idx) => {
+        const val = r[idx];
+        if (val === undefined || val === null || val.trim() === '' || val.trim() === '#N/A' || val.trim() === '#REF!') return NaN;
+        const num = parseFloat(val.trim().replace(/[$,]/g, ''));
+        return isNaN(num) ? NaN : num;
+      };
+      
+      const getStr = (idx) => (r[idx] || '').trim();
+      const rtvVal = getNum(10); // K column
+      const medianRent = getNum(7); // H column
+      const marketRent = getNum(8); // I column
+      
+      let rentDiffPct = null;
+      if (!isNaN(medianRent) && !isNaN(marketRent) && medianRent > 0) {
+        rentDiffPct = ((marketRent - medianRent) / medianRent) * 100;
+      }
+      
+      return {
+        property: getStr(0),
+        owner: getStr(1),
+        listing_agent: getStr(2),
+        showing_agent: getStr(3) || 'Self-Service',
+        impressions: getNum(4) || 0,
+        views: getNum(5) || 0,
+        leadsZillow: getNum(6) || 0,
+        medianRent: medianRent,
+        marketRent: marketRent,
+        rentDiffPct: rentDiffPct,
+        contactRate: getStr(9),
+        virtualTourImpression: isNaN(rtvVal) ? null : rtvVal,
+        totalLeadsTT: getNum(11) || 0,
+        scheduledShowings: getNum(12) || 0,
+        leadToShowing: getStr(13),
+        showingsTT: getNum(14) || 0,
+        leadToViewing: getStr(15),
+        daysOnMarket: getNum(16) || 0,
+        DOM_Status: getStr(17) || 'Action Needed',
+        applications: getNum(18) || 0,
+        approved: getNum(19) || 0,
+        zillow: getNum(20) || 0,
+        rentCom: getNum(21) || 0,
+        apartmentsCom: getNum(22) || 0,
+        onlineAd: getNum(23) || 0,
+        realtorCom: getNum(24) || 0,
+        others: getNum(25) || 0,
+        unattributed: getNum(26) || 0,
+        feedback: getStr(27),
+        notes: getStr(28)
+      };
+    }).filter(d => d.property && d.property !== 'Property');
+  }
+
+  function processAccumulativeData(rawData) {
+    return rawData.map(r => {
+      const getNum = (idx) => {
+        const val = r[idx];
+        if (val === undefined || val === null || val.trim() === '' || val.trim() === '#N/A' || val.trim() === '#REF!') return 0;
+        const num = parseFloat(val.trim().replace(/[$,]/g, ''));
+        return isNaN(num) ? 0 : num;
+      };
+      
+      const getStr = (idx) => (r[idx] || '').trim();
+      
+      return {
+        property: getStr(0),
+        owner: getStr(1),
+        listing_agent: getStr(2),
+        impressions: getNum(3),
+        views: getNum(4),
+        totalLeadsTT: getNum(5),
+        showingsTT: getNum(6),
+        applications: getNum(7),
+        approved: getNum(8)
+      };
+    }).filter(d => d.property && d.property !== 'Property');
+  }
+
+  // ---------- FILE UPLOAD HANDLERS ----------
+  weeklyInput.addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    weeklyFileName.textContent = file.name;
+    
+    const reader = new FileReader();
+    reader.onload = function(event) {
+      const rawData = parseCSV(event.target.result);
+      weeklyData = processWeeklyData(rawData);
+      weeklyStatus.textContent = 'Loaded';
+      weeklyStatus.className = 'status-badge';
+      updateAllFilters();
+      checkAndRender();
+    };
+    reader.readAsText(file);
+  });
+
+  accumulativeInput.addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    accumulativeFileName.textContent = file.name;
+    
+    const reader = new FileReader();
+    reader.onload = function(event) {
+      const rawData = parseCSV(event.target.result);
+      accumulativeData = processAccumulativeData(rawData);
+      accumulativeStatus.textContent = 'Loaded';
+      accumulativeStatus.className = 'status-badge';
+      accumulativeToggle.classList.remove('disabled');
+      checkAndRender();
+    };
+    reader.readAsText(file);
+  });
+
+  function checkAndRender() {
+    if (weeklyData.length > 0) {
+      currentPage = 1;
+      render();
+    }
+  }
+
+  // ---------- CASCADING FILTERS ----------
+  function getRelevantDataForFilter(excludeFilter) {
+    let d = weeklyData;
+    if (excludeFilter !== 'property' && selectedProperties.size > 0) d = d.filter(r => selectedProperties.has(r.property));
+    if (excludeFilter !== 'owner' && selectedOwners.size > 0) d = d.filter(r => selectedOwners.has(r.owner));
+    if (excludeFilter !== 'listingAgent' && selectedListingAgents.size > 0) d = d.filter(r => selectedListingAgents.has(r.listing_agent));
+    if (excludeFilter !== 'showingAgent' && selectedShowingAgents.size > 0) d = d.filter(r => selectedShowingAgents.has(r.showing_agent));
+    return d;
+  }
+
+  function getRelevantData() {
+    let d = weeklyData;
+    if (selectedProperties.size > 0) d = d.filter(r => selectedProperties.has(r.property));
+    if (selectedOwners.size > 0) d = d.filter(r => selectedOwners.has(r.owner));
+    if (selectedListingAgents.size > 0) d = d.filter(r => selectedListingAgents.has(r.listing_agent));
+    if (selectedShowingAgents.size > 0) d = d.filter(r => selectedShowingAgents.has(r.showing_agent));
+    return d;
+  }
+
+  function updateAllFilters() {
+    if (weeklyData.length === 0) return;
+    
+    const filterConfigs = [
+      { dropdown: propertyDropdown, field: 'property', selectedSet: selectedProperties, btn: propertyBtn, label: 'All Properties', excludeKey: 'property' },
+      { dropdown: ownerDropdown, field: 'owner', selectedSet: selectedOwners, btn: ownerBtn, label: 'All Owners', excludeKey: 'owner' },
+      { dropdown: listingAgentDropdown, field: 'listing_agent', selectedSet: selectedListingAgents, btn: listingAgentBtn, label: 'All Listing Agents', excludeKey: 'listingAgent' },
+      { dropdown: showingAgentDropdown, field: 'showing_agent', selectedSet: selectedShowingAgents, btn: showingAgentBtn, label: 'All Showing Agents', excludeKey: 'showingAgent' }
+    ];
+    
+    filterConfigs.forEach(config => {
+      const relevant = getRelevantDataForFilter(config.excludeKey);
+      const values = [...new Set(relevant.map(d => d[config.field]))].filter(v => v).sort();
+      const allSelected = values.length > 0 && values.every(v => config.selectedSet.has(v));
+      
+      [...config.selectedSet].forEach(v => {
+        if (!values.includes(v)) config.selectedSet.delete(v);
+      });
+      
+      let html = `
+        <div class="dropdown-header">
+          <button class="select-all-btn" data-action="select-all">${allSelected ? 'Deselect All' : 'Select All'}</button>
+        </div>
+      `;
+      
+      html += values.map(v => `
+        <div class="dropdown-item" data-value="${v}">
+          <input type="checkbox" ${config.selectedSet.has(v) ? 'checked' : ''}>
+          <span>${v}</span>
+        </div>
+      `).join('');
+      
+      config.dropdown.innerHTML = html;
+      
+      const selectAllBtn = config.dropdown.querySelector('.select-all-btn');
+      selectAllBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (allSelected) {
+          config.selectedSet.clear();
+        } else {
+          values.forEach(v => config.selectedSet.add(v));
+        }
+        updateAllFilters();
+        currentPage = 1;
+        render();
+      });
+      
+      config.dropdown.querySelectorAll('.dropdown-item').forEach(item => {
+        const checkbox = item.querySelector('input');
+        const value = item.dataset.value;
+        item.addEventListener('click', (e) => {
+          e.stopPropagation();
+          checkbox.checked = !checkbox.checked;
+          if (checkbox.checked) {
+            config.selectedSet.add(value);
+          } else {
+            config.selectedSet.delete(value);
+          }
+          updateAllFilters();
+          currentPage = 1;
+          render();
+        });
+      });
+      
+      const count = config.selectedSet.size;
+      config.btn.textContent = count === 0 ? config.label : `${count} selected`;
+    });
+  }
+
+  // ---------- BUILD UI ----------
+  function getRentColorClass(diffPct) {
+    if (diffPct === null) return '';
+    if (diffPct <= 0) return 'rent-green';
+    if (diffPct <= 5) return 'rent-yellow';
+    return 'rent-red';
+  }
+
+  function formatCurrency(val) {
+    if (val === null || val === undefined || isNaN(val)) return '—';
+    return '$' + val.toLocaleString();
+  }
+
+  function formatRentDiff(diffPct) {
+    if (diffPct === null) return '';
+    const sign = diffPct >= 0 ? '+' : '';
+    return sign + diffPct.toFixed(1) + '%';
+  }
+
+  function buildLeadSourcesPills(d) {
+    const sources = [
+      { label: 'Zillow', value: d.zillow },
+      { label: 'Rent', value: d.rentCom },
+      { label: 'Apts', value: d.apartmentsCom },
+      { label: 'Online', value: d.onlineAd },
+      { label: 'Realtor', value: d.realtorCom },
+      { label: 'Others', value: d.others },
+      { label: 'Unattrib', value: d.unattributed }
+    ].filter(s => s.value > 0);
+    
+    if (sources.length === 0) return '';
+    return sources.map(s => `<span class="source-pill">${s.label}: ${s.value}</span>`).join('');
+  }
+
+  function createPropertyCard(d) {
+    const domClass = d.DOM_Status === 'Strong' ? 'dom-strong' : (d.DOM_Status === 'Watch' ? 'dom-watch' : 'dom-action');
+    const dotClass = d.DOM_Status === 'Strong' ? 'dot-green' : (d.DOM_Status === 'Watch' ? 'dot-yellow' : 'dot-red');
+    
+    const hasRTV = d.virtualTourImpression !== null && d.virtualTourImpression !== undefined;
+    const rtvDisplay = hasRTV ? d.virtualTourImpression : '';
+    const leadSourcesHtml = buildLeadSourcesPills(d);
+    
+    // CHANGED: Only show Self-Service tag when showing agent exactly matches "Self-Service Showing Boxes"
+    const isSelfServiceBoxes = d.showing_agent && d.showing_agent.trim() === 'Self-Service Showing';
+    const showingDisplay = isSelfServiceBoxes 
+      ? `<span class="agent-item">Showing: <span class="self-service-tag">Self-Service</span></span>` 
+      : `<span class="agent-item">Showing: ${d.showing_agent || '—'}</span>`;
+    
+    const rentColorClass = getRentColorClass(d.rentDiffPct);
+    const rentDiffDisplay = formatRentDiff(d.rentDiffPct);
+    const hasFeedback = d.feedback && d.feedback.trim() !== '';
+    const hasNotes = d.notes && d.notes.trim() !== '';
+    
+    const thirdRowHtml = hasRTV ? `
+      <div class="metric-row">
+        <div class="metric-cell"><div class="metric-label">L→VIEW</div><div class="metric-value">${d.leadToViewing || '0%'}</div></div>
+        <div class="metric-cell"><div class="metric-label">DOM</div><div class="metric-value">${d.daysOnMarket}</div></div>
+        <div class="metric-cell"><div class="metric-label">VIRTUAL TOUR</div><div class="metric-value">${rtvDisplay}</div></div>
+      </div>
+    ` : `
+      <div class="metric-row">
+        <div class="metric-cell"><div class="metric-label">L→VIEW</div><div class="metric-value">${d.leadToViewing || '0%'}</div></div>
+        <div class="metric-cell"><div class="metric-label">DOM</div><div class="metric-value">${d.daysOnMarket}</div></div>
+        <div class="metric-cell"><div class="metric-label">MEDIAN RENT</div><div class="metric-value">${formatCurrency(d.medianRent)}</div></div>
+      </div>
+    `;
+    
+    const fourthRowHtml = hasRTV ? `
+      <div class="metric-row">
+        <div class="metric-cell"><div class="metric-label">MEDIAN RENT</div><div class="metric-value">${formatCurrency(d.medianRent)}</div></div>
+        <div class="metric-cell"><div class="metric-label">MARKET RENT</div><div class="metric-value ${rentColorClass}">${formatCurrency(d.marketRent)}</div></div>
+        <div class="metric-cell"><div class="metric-label">DIFF</div><div class="metric-value ${rentColorClass}">${rentDiffDisplay}</div></div>
+      </div>
+    ` : `
+      <div class="metric-row">
+        <div class="metric-cell"><div class="metric-label">MARKET RENT</div><div class="metric-value ${rentColorClass}">${formatCurrency(d.marketRent)}</div></div>
+        <div class="metric-cell"><div class="metric-label">DIFF</div><div class="metric-value ${rentColorClass}">${rentDiffDisplay}</div></div>
+        <div></div>
+      </div>
+    `;
+    
+    let feedbackHtml = '';
+    if (hasFeedback || hasNotes) {
+      feedbackHtml = `<div class="feedback-inline">`;
+    if (hasFeedback) feedbackHtml += `<div class="feedback-text"><strong>Feedback:</strong> ${d.feedback}</div>`;
+    if (hasNotes) feedbackHtml += `<div class="notes-text"><strong>Notes:</strong> ${d.notes}</div>`;
+      feedbackHtml += `</div>`;
+    }
+    
+    return `
+      <div class="property-card">
+        <div class="card-header">
+          <div class="prop-title-section">
+            <div class="prop-title">${d.property}</div>
+            <div class="agent-row">
+              <span class="agent-item">Listing: ${d.listing_agent}</span>
+              ${showingDisplay}
+            </div>
+          </div>
+          <span class="dom-badge ${domClass}"><span class="dot ${dotClass}"></span>${d.DOM_Status}</span>
+        </div>
+        
+        <div class="metrics-grid">
+          <div class="metric-row">
+            <div class="metric-cell"><div class="metric-label">IMPR</div><div class="metric-value">${d.impressions}</div></div>
+            <div class="metric-cell"><div class="metric-label">VIEWS</div><div class="metric-value">${d.views}</div></div>
+            <div class="metric-cell"><div class="metric-label">CONTACT RT</div><div class="metric-value">${d.contactRate || '0%'}</div></div>
+          </div>
+          <div class="metric-row">
+            <div class="metric-cell"><div class="metric-label">LEADS</div><div class="metric-value">${d.totalLeadsTT}</div></div>
+            <div class="metric-cell"><div class="metric-label">SHOWINGS</div><div class="metric-value">${d.showingsTT}</div></div>
+            <div class="metric-cell"><div class="metric-label">L→SHOW</div><div class="metric-value">${d.leadToShowing || '0%'}</div></div>
+          </div>
+          ${thirdRowHtml}
+          ${fourthRowHtml}
+        </div>
+        
+        ${leadSourcesHtml ? `<div class="lead-sources-section"><div class="lead-sources-title">Lead Sources</div><div class="lead-sources-pills">${leadSourcesHtml}</div></div>` : ''}
+        ${feedbackHtml}
+      </div>
+    `;
+  }
+
+  function createWeeklyChartCard(d, index) {
+    return `
+      <div class="chart-card">
+        <div class="chart-title">Weekly Funnel</div>
+        <div class="chart-wrapper">
+          <canvas id="weeklyChart-${index}"></canvas>
+        </div>
+      </div>
+    `;
+  }
+
+  function createAccumulativeCard(weeklyRow, accumulativeRow, index) {
+    if (!accumulativeRow) {
+      return `
+        <div class="accumulative-card">
+          <div class="accumulative-title">Accumulative Leasing Funnel</div>
+          <div class="no-data-message">No previous data available</div>
+        </div>
+      `;
+    }
+    
+    return `
+      <div class="accumulative-card">
+        <div class="accumulative-title">Accumulative Leasing Funnel</div>
+        <div class="chart-wrapper">
+          <canvas id="accumulativeChart-${index}"></canvas>
+        </div>
+      </div>
+    `;
+  }
+
+  // ---------- RENDER ----------
+  function render() {
+    allCharts.forEach(chart => chart.destroy());
+    allCharts = [];
+    if (summaryChart) summaryChart.destroy();
+
+    if (weeklyData.length === 0) {
+      dashboard.innerHTML = '<div class="empty-message">Upload Weekly Report to view properties</div>';
+      pageInfo.textContent = 'No data';
+      prevBtn.disabled = true;
+      nextBtn.disabled = true;
+      summarySection.style.display = 'none';
+      return;
+    }
+
+    let filtered = getRelevantData();
+
+    const accumulativeMap = new Map(accumulativeData.map(d => [d.property, d]));
+
+    // Big Summary Chart
+    summarySection.style.display = 'block';
+    
+    const weeklyTotals = {
+      impressions: filtered.reduce((sum, d) => sum + d.impressions, 0),
+      views: filtered.reduce((sum, d) => sum + d.views, 0),
+      leads: filtered.reduce((sum, d) => sum + d.totalLeadsTT, 0),
+      showings: filtered.reduce((sum, d) => sum + d.showingsTT, 0),
+      applications: filtered.reduce((sum, d) => sum + d.applications, 0),
+      approved: filtered.reduce((sum, d) => sum + d.approved, 0)
+    };
+    
+    const canvas = document.getElementById('summaryChart');
+    if (canvas) {
+      summaryChart = new Chart(canvas, {
+        type: 'line',
+        data: {
+          labels: ['Impressions', 'Views', 'Leads', 'Showings', 'Apps', 'Approved'],
+          datasets: [{
+            data: [weeklyTotals.impressions, weeklyTotals.views, weeklyTotals.leads, weeklyTotals.showings, weeklyTotals.applications, weeklyTotals.approved],
+            borderColor: '#3b82f6',
+            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+            borderWidth: 3,
+            pointBackgroundColor: '#60a5fa',
+            pointBorderColor: '#3b82f6',
+            pointRadius: 6,
+            pointHoverRadius: 8,
+            tension: 0.3,
+            fill: true
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 35 } },
+          plugins: {
+            legend: { display: false },
+            datalabels: {
+              anchor: 'end',
+              align: 'top',
+              offset: 10,
+              color: '#cbd5e1',
+              font: { size: 11, weight: 'bold' },
+              formatter: (value) => value.toLocaleString()
+            }
+          },
+          scales: {
+            y: { beginAtZero: true, grace: '12%', ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: '#334155' } },
+            x: { ticks: { color: '#cbd5e1', font: { size: 10, weight: 'bold' } }, grid: { display: false } }
+          }
+        }
+      });
+      allCharts.push(summaryChart);
+    }
+
+    dashboard.className = showAccumulative ? 'dashboard-grid' : 'dashboard-grid two-cols';
+
+    const perPage = 6;
+    const pages = Math.max(1, Math.ceil(filtered.length / perPage));
+    if (currentPage > pages) currentPage = pages;
+
+    dashboard.innerHTML = '';
+    const pageItems = filtered.slice((currentPage-1)*perPage, currentPage*perPage);
+
+    pageItems.forEach((weeklyRow, idx) => {
+      const globalIndex = (currentPage-1)*perPage + idx;
+      const accumulativeRow = accumulativeMap.get(weeklyRow.property);
+      
+      dashboard.insertAdjacentHTML('beforeend', createPropertyCard(weeklyRow));
+      dashboard.insertAdjacentHTML('beforeend', createWeeklyChartCard(weeklyRow, globalIndex));
+      if (showAccumulative) {
+        dashboard.insertAdjacentHTML('beforeend', createAccumulativeCard(weeklyRow, accumulativeRow, globalIndex));
+      }
+      
+      // Weekly Chart
+      const weeklyCanvas = document.getElementById(`weeklyChart-${globalIndex}`);
+      if (weeklyCanvas) {
+        const chart = new Chart(weeklyCanvas, {
+          type: 'bar',
+          data: {
+            labels: ['Impr', 'Views', 'Leads', 'Showings', 'Apps', 'Appr'],
+            datasets: [{
+              data: [weeklyRow.impressions, weeklyRow.views, weeklyRow.totalLeadsTT, weeklyRow.showingsTT, weeklyRow.applications, weeklyRow.approved],
+              backgroundColor: ['#3b82f6', '#60a5fa', '#f59e0b', '#f97316', '#8b5cf6', '#10b981'],
+              borderRadius: 4,
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            layout: { padding: { top: 20 } },
+            plugins: {
+              legend: { display: false },
+              datalabels: {
+                anchor: 'end',
+                align: 'top',
+                offset: 2,
+                color: '#cbd5e1',
+                font: { size: 9, weight: 'bold' },
+                formatter: (value) => value || ''
+              }
+            },
+            scales: {
+              y: { beginAtZero: true, grace: '8%', ticks: { color: '#94a3b8', font: { size: 9 } }, grid: { color: '#334155' } },
+              x: { ticks: { color: '#cbd5e1', font: { size: 9 } }, grid: { display: false } }
+            }
+          }
+        });
+        allCharts.push(chart);
+      }
+      
+      // Accumulative Chart
+      if (showAccumulative && accumulativeRow) {
+        const accumulativeCanvas = document.getElementById(`accumulativeChart-${globalIndex}`);
+        if (accumulativeCanvas) {
+          const chart = new Chart(accumulativeCanvas, {
+            type: 'bar',
+            data: {
+              labels: ['Impr', 'Views', 'Leads', 'Showings', 'Apps', 'Appr'],
+              datasets: [{
+                data: [accumulativeRow.impressions, accumulativeRow.views, accumulativeRow.totalLeadsTT, accumulativeRow.showingsTT, accumulativeRow.applications, accumulativeRow.approved],
+                backgroundColor: ['#8b5cf6', '#a78bfa', '#c4b5fd', '#ddd6fe', '#e9d5ff', '#f3e8ff'],
+                borderRadius: 4,
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              layout: { padding: { top: 20 } },
+              plugins: {
+                legend: { display: false },
+                datalabels: {
+                  anchor: 'end',
+                  align: 'top',
+                  offset: 2,
+                  color: '#cbd5e1',
+                  font: { size: 9, weight: 'bold' },
+                  formatter: (value) => value || ''
+                }
+              },
+              scales: {
+                y: { beginAtZero: true, grace: '8%', ticks: { color: '#94a3b8', font: { size: 9 } }, grid: { color: '#334155' } },
+                x: { ticks: { color: '#cbd5e1', font: { size: 9 } }, grid: { display: false } }
+              }
+            }
+          });
+          allCharts.push(chart);
+        }
+      }
+    });
+
+    pageInfo.textContent = `Page ${currentPage} of ${pages}`;
+    prevBtn.disabled = currentPage === 1;
+    nextBtn.disabled = currentPage === pages;
+  }
+
+  prevBtn.onclick = () => { if (currentPage > 1) { currentPage--; render(); } };
+  nextBtn.onclick = () => { 
+    const filtered = getRelevantData();
+    const pages = Math.ceil(filtered.length / 6);
+    if (currentPage < pages) { currentPage++; render(); }
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
